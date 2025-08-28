@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Input;
 using Myra;
 using Myra.Graphics2D.UI;
 using PlMpegNet.Samples.VideoPlayer.UI;
+using System;
 
 namespace PlMpegNet.Samples.VideoPlayer
 {
@@ -13,7 +14,7 @@ namespace PlMpegNet.Samples.VideoPlayer
 	public class Game1 : Game
 	{
 		private GraphicsDeviceManager _graphics;
-		private SpriteBatch _spriteBatch;
+		private SpriteBatch _spritebatch;
 		private readonly string _path;
 		private MainFrame _mainFrame;
 		private Desktop _desktop;
@@ -28,6 +29,8 @@ namespace PlMpegNet.Samples.VideoPlayer
 				PreferredBackBufferHeight = 960
 			};
 
+			InactiveSleepTime = TimeSpan.FromSeconds(0);
+
 			Content.RootDirectory = "Content";
 			IsMouseVisible = true;
 			Window.AllowUserResizing = true;
@@ -41,7 +44,7 @@ namespace PlMpegNet.Samples.VideoPlayer
 		protected override void LoadContent()
 		{
 			// Create a new SpriteBatch, which can be used to draw textures.
-			_spriteBatch = new SpriteBatch(GraphicsDevice);
+			_spritebatch = new SpriteBatch(GraphicsDevice);
 
 			MyraEnvironment.Game = this;
 			_desktop = new Desktop();
@@ -49,7 +52,7 @@ namespace PlMpegNet.Samples.VideoPlayer
 			_desktop.Root = _mainFrame;
 
 			// TODO: use this.Content to load your game content here
-			_mainFrame.LoadVideo(_path);
+			_mainFrame.LoadVideo(_path, Content);
 		}
 
 		/// <summary>
@@ -94,6 +97,8 @@ namespace PlMpegNet.Samples.VideoPlayer
 						_spriteBatch.End();*/
 
 			_desktop.Render();
+
+			_mainFrame.VideoPlayer.Render(_spritebatch);
 
 			base.Draw(gameTime);
 		}

@@ -15,4 +15,13 @@
     <ProjectReference Include="..\..\Source\PlMpegNet.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Content\VideoEffect.fx">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </None>
+    <None Update="Content\VideoEffect.xnb">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

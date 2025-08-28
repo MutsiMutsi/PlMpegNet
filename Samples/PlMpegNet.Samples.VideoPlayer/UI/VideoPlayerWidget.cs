@@ -1,12 +1,16 @@
 ﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Audio;
+using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using Myra;
 using Myra.Graphics2D;
 using Myra.Graphics2D.UI;
+using PlMpegNet.Samples.VideoPlayer.MonoGame.Interop;
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
+using System.Text.RegularExpressions;
 using static PlMpegSharp.PlMpeg;
 
 namespace PlMpegNet.Samples.VideoPlayer.MonoGame.UI
@@ -17,8 +21,11 @@ namespace PlMpegNet.Samples.VideoPlayer.MonoGame.UI
 		private plm_t _plm;
 		private Point _size;
 		private byte[] _dataRgba, _audioBuffer;
-		private Texture2D _texture;
 		private float _positionInSeconds;
+
+		private Effect fx;
+		private Texture2D yTex, cbTex, crTex;
+		private int yTexHandle, cbTexHandle, crTexHandle;
 
 		public float Volume
 		{
@@ -46,22 +53,36 @@ namespace PlMpegNet.Samples.VideoPlayer.MonoGame.UI
 
 		public float DurationInSeconds { get; private set; }
 
-		private void OnVideoCallback(plm_t plm, plm_frame_t arg1, object arg2)
+		private unsafe void OnVideoCallback(plm_t plm, plm_frame_t arg1, object arg2)
 		{
-			unsafe
+			if (yTex == null || yTex.Width != arg1.y.width || yTex.Height != arg1.y.height)
 			{
-				fixed (byte* ptr = _dataRgba)
+				SdlGlInterop.LoadGL();
+
+				int GetGLTextureHandle(Texture2D texture)
 				{
-					plm_frame_to_rgba(arg1, ptr, _size.X * 4);
+					var field = typeof(Texture2D).GetField("glTexture", BindingFlags.NonPublic | BindingFlags.Instance);
+					if (field == null)
+						throw new InvalidOperationException("glTexture field not found");
+					return (int)field.GetValue(texture)!;
 				}
+
+				yTex = new Texture2D(MyraEnvironment.GraphicsDevice, (int)arg1.y.width, (int)arg1.y.height, false, SurfaceFormat.Alpha8);
+				cbTex = new Texture2D(MyraEnvironment.GraphicsDevice, (int)arg1.cb.width, (int)arg1.cb.height, false, SurfaceFormat.Alpha8);
+				crTex = new Texture2D(MyraEnvironment.GraphicsDevice, (int)arg1.cr.width, (int)arg1.cr.height, false, SurfaceFormat.Alpha8);
+
+				yTexHandle = GetGLTextureHandle(yTex);
+				cbTexHandle = GetGLTextureHandle(cbTex);
+				crTexHandle = GetGLTextureHandle(crTex);
+
+				fx.Parameters["YTex"].SetValue(yTex);
+				fx.Parameters["CbTex"].SetValue(cbTex);
+				fx.Parameters["CrTex"].SetValue(crTex);
 			}
 
-			if (_texture == null || _texture.Width != _size.X || _texture.Height != _size.Y)
-			{
-				_texture = new Texture2D(MyraEnvironment.GraphicsDevice, _size.X, _size.Y);
-			}
-
-			_texture.SetData(_dataRgba);
+			SdlGlInterop.UploadPlaneDirect(yTexHandle, (nint)arg1.y.data, (int)arg1.y.width, (int)arg1.y.height);
+			SdlGlInterop.UploadPlaneDirect(cbTexHandle, (nint)arg1.cb.data, (int)arg1.cb.width, (int)arg1.cb.height);
+			SdlGlInterop.UploadPlaneDirect(crTexHandle, (nint)arg1.cr.data, (int)arg1.cr.width, (int)arg1.cr.height);
 		}
 
 		private void OnAudioCallback(plm_t plm, plm_samples_t samples, object arg)
@@ -114,9 +135,10 @@ namespace PlMpegNet.Samples.VideoPlayer.MonoGame.UI
 			_effect.SubmitBuffer(_audioBuffer);
 		}
 
-		public void Load(string path)
+		public void Load(string path, ContentManager content)
 		{
 			var data = File.ReadAllBytes(path);
+			fx = content.Load<Effect>("VideoEffect");
 
 			unsafe
 			{
@@ -161,14 +183,19 @@ namespace PlMpegNet.Samples.VideoPlayer.MonoGame.UI
 
 		public override void InternalRender(RenderContext context)
 		{
-			base.InternalRender(context);
 
-			if (_texture == null)
+		}
+
+		public void Render(SpriteBatch sb)
+		{
+			if (yTex == null)
 			{
 				return;
 			}
 
-			context.Draw(_texture, Vector2.Zero, Color.White);
+			sb.Begin(effect: fx);
+			sb.Draw(yTex, Vector2.Zero, Color.White);
+			sb.End();
 		}
 
 		protected override Point InternalMeasure(Point availableSize)

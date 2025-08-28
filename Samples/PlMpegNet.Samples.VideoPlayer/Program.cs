@@ -15,13 +15,8 @@ namespace PlMpegNet.Samples.VideoPlayer
 		{
 			try
 			{
-				if (args.Length == 0)
-				{
-					Console.WriteLine($"VideoPlayer <video.mpg>");
-					return;
-				}
 
-				using (var game = new Game1(args[0]))
+				using (var game = new Game1(@"C:\Users\mitch\Desktop\mg_tmp\4k.mpg"))
 					game.Run();
 			}
 			catch (Exception ex)
